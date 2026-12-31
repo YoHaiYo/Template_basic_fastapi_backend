@@ -118,6 +118,8 @@ GET /me (A2) → 401          every earlier token, including A2, is now invalid
 ```
 A legitimate client always holds the newest refresh token, so a blacklisted one coming back means it leaked. The server can't tell the attacker from the user, so it ends every session.
 
+A step-by-step walkthrough of a login request (in Korean, with diagrams) is in [docs/login-flow.md](./docs/login-flow.md).
+
 ### Making a route login-only
 Add `CurrentUserDep`. [`get_current_user`](./app/dependencies.py) checks the blacklist, signature, expiry, `type` and `ver`, then loads the user:
 ```python
