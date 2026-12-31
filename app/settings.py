@@ -6,6 +6,8 @@ from sqlalchemy.engine import URL
 
 
 class Settings(BaseSettings):
+    """App configuration, read from environment variables and ``.env``."""
+
     model_config = SettingsConfigDict(env_file=".env")
 
     DEBUG: bool = False

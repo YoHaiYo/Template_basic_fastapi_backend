@@ -17,12 +17,12 @@ async def health(db: Annotated[AsyncSession, Depends(get_db)]):
 
     try:
         await db.execute(text("SELECT 1"))
-    except Exception:
+    except Exception:  # noqa: BLE001 - any failure means "not healthy"
         checks["database"] = "error"
 
     try:
         await redis_manager.redis_client.ping()
-    except Exception:
+    except Exception:  # noqa: BLE001 - any failure means "not healthy"
         checks["redis"] = "error"
 
     if any(status != "ok" for status in checks.values()):

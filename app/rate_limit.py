@@ -4,17 +4,25 @@ from app.redis_manager import redis_manager
 
 
 class RateLimit:
-    """
-    Per-IP rate limit as a FastAPI dependency, counted in Redis so the limit
-    holds across workers/replicas.
+    """Per-IP fixed-window rate limit, used as a FastAPI dependency.
 
-        @router.post("/token", dependencies=[Depends(RateLimit(10, 60))])
+    Counts live in Redis, so the limit holds across workers and replicas.
+    Behind a reverse proxy, run uvicorn with ``--proxy-headers`` so
+    ``request.client.host`` is the real client IP, not the proxy's.
 
-    allows 10 requests per 60 seconds per client IP on that route. Pass `scope`
-    to share one counter across several routes (e.g. a router-wide default).
+    Example:
+        Allow 10 requests per 60 seconds per IP on one route::
 
-    Behind a reverse proxy, run uvicorn with --proxy-headers so
-    `request.client.host` is the real client IP, not the proxy's.
+            @router.post("/token", dependencies=[Depends(RateLimit(10, 60))])
+
+    Args:
+        times: Requests allowed per window.
+        seconds: Window length in seconds.
+        scope: Counter name. Defaults to the route path; pass the same value
+            on several routes to share one counter.
+
+    Raises:
+        HTTPException: 429 with a ``Retry-After`` header once the limit is hit.
     """
 
     def __init__(self, times: int, seconds: int, scope: str | None = None):

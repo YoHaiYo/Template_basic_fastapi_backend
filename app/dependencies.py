@@ -1,4 +1,5 @@
-from typing import Annotated, AsyncGenerator
+from collections.abc import AsyncGenerator
+from typing import Annotated
 
 import jwt
 from fastapi import Depends, HTTPException, status
@@ -13,6 +14,7 @@ from app.services import auth as auth_services
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    """Yield a database session that closes when the request ends."""
     async with AsyncSessionLocal() as session:
         yield session
 
@@ -20,13 +22,29 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 async def get_current_user(
     token: Annotated[str, Depends(auth_services.oauth2_scheme)],
     db: Annotated[AsyncSession, Depends(get_db)],
-):
+) -> UserDB:
+    """Resolve the logged-in user from the ``Authorization: Bearer`` access token.
+
+    Add it to a route (``user: CurrentUserDep``) to make the route login-only.
+
+    Args:
+        token: The access token from the ``Authorization`` header.
+        db: The database session.
+
+    Returns:
+        The logged-in user.
+
+    Raises:
+        HTTPException: 401 if the token is missing, blacklisted (logged out),
+            badly signed, expired, not an access token, from an old token
+            version, or for a user that no longer exists.
+    """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    # check if the user token has been added to the list of logged out tokens
+    # Blacklisted on logout or rotation.
     if await redis_manager.get_json_item(token):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

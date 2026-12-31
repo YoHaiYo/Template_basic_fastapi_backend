@@ -23,9 +23,19 @@ from app.redis_manager import redis_manager
 from app.routers.health import router as health_router
 from app.settings import settings
 
+# Host headers the app answers to (TrustedHostMiddleware). Add your domains.
+ALLOWED_HOSTS = ["test", "127.0.0.1", "localhost"]
+# Responses smaller than this (bytes) are sent uncompressed.
+GZIP_MIN_SIZE = 100
 
-async def check_connectivity() -> None:
-    """Fail fast (in production) if the DB or Redis is unreachable at startup."""
+
+async def _check_connectivity() -> None:
+    """Check that the database and Redis are reachable at startup.
+
+    Raises:
+        RuntimeError: If either is unreachable and DEBUG is off. In DEBUG the
+            problem is only logged, so local development can continue.
+    """
     problems = []
     try:
         async with AsyncSessionLocal() as session:
@@ -49,11 +59,12 @@ async def check_connectivity() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await check_connectivity()
+    await _check_connectivity()
     yield
 
 
-def initiate_app():
+def initiate_app() -> FastAPI:
+    """Build the FastAPI app: middleware stack and routers."""
     app = FastAPI(
         title="{{ project_name }}",
         version="{{ project_version }}",
@@ -69,17 +80,8 @@ def initiate_app():
         allow_headers=["*"],
     )
 
-    # tweak this to see the most efficient size
-    app.add_middleware(GZipMiddleware, minimum_size=100)
-    app.add_middleware(
-        TrustedHostMiddleware,
-        allowed_hosts=[
-            "test",
-            "127.0.0.1",
-            "localhost",
-            # Add allowed hosts here
-        ],
-    )
+    app.add_middleware(GZipMiddleware, minimum_size=GZIP_MIN_SIZE)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     app.add_middleware(AllowAuthorizedDocAccess)
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(MaxBodySizeMiddleware)
@@ -120,7 +122,7 @@ async def custom_404_handler(request: Request, __: Exception):
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    logger.error(f"Unexpected error: {str(exc)}")
+    logger.error(f"Unexpected error: {exc!s}")
 
     return JSONResponse(
         status_code=500,

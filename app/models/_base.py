@@ -7,9 +7,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 class AbstractBase(DeclarativeBase):
-    """
-    Base class for all Models, Defines the date_created and date_updated columns
-    """
+    """Base class for all models: adds ``id``, ``date_created`` and ``date_updated``."""
 
     __abstract__ = True
     id: Mapped[uuid.UUID] = mapped_column(
