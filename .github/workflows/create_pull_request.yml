@@ -12,29 +12,25 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
         with:
-          python-version: '3.12'
-          cache: 'pip'
+          enable-cache: true
 
-      - name: Install tools
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install ruff black isort
+      - name: Install dependencies
+        run: uv sync --locked  # fails if uv.lock is out of date with pyproject.toml
 
       - name: Ruff
-        run: ruff check app
+        run: uv run ruff check app
 
       - name: Black
-        run: black --check app
+        run: uvx black --check app
 
       - name: isort
-        run: isort --profile black --check-only app
+        run: uvx isort --profile black --check-only app
 
       - name: Mypy
-        run: mypy app
+        run: uv run mypy app
 
   create_pull_request:
       runs-on: ubuntu-latest

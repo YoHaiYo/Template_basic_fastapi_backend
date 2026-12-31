@@ -61,13 +61,9 @@ def initiate_app():
         lifespan=lifespan,
     )
 
-    origins = [
-        # Add allowed origins here
-    ]
-
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=origins,
+        allow_origins=settings.ALLOWED_ORIGINS,  # set in .env
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

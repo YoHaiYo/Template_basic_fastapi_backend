@@ -26,7 +26,9 @@ target_metadata = AbstractBase.metadata
 
 from app.database import DATABASE_URL  # noqa
 
-config.set_main_option("sqlalchemy.url", DATABASE_URL)
+# Escape "%" - alembic's config is a ConfigParser, and an escaped password
+# (e.g. "p%40ss") would otherwise be read as interpolation syntax.
+config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
 
 
 # other values from the config, defined by the needs of env.py,

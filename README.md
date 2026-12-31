@@ -24,26 +24,37 @@ This repository provides a clean and scalable template for building FastAPI appl
 
 
 ## Getting Started
-> Requires **Python 3.12+** (the codebase uses PEP 695 generic syntax).
+> Requires **[uv](https://docs.astral.sh/uv/)** and **Python 3.12+** (the codebase uses PEP 695 generic syntax). uv installs the right Python itself if it's missing (pinned in [`.python-version`](./.python-version)).
 
 In order to get started with the FastAPI Project, follow the following steps
-- [ ] Activate Project Python Virtual Environment
+- [ ] Install dependencies into `.venv` (exact versions from [`uv.lock`](./uv.lock)):
    ```bash
-    source venv/bin/activate # this is for Unix systems
+    uv sync
     ```
 - [ ] Create an .env file from the .env.example file and provide values for missing environment variables
-      - 1. Update the DATABASE_URL to point at an accessible DATABASE server
+      - 1. Set the `POSTGRES_*` values to point at an accessible PostgreSQL server
       - 2. Set `DEBUG=True` for local development (also exposes the interactive docs — see Quirks)
 - [ ] Ensure a **Redis** server is running and reachable at `REDIS_HOST`/`REDIS_PORT` (defaults to `localhost:6379`). The auth flows talk to a real Redis instance.
-- [ ] Install ```make``` if you do not already have it and run the command ```make run-local``` to start you local server
 - [ ] Apply Initial Database Migration for Ensure Database Connection string is valid
       ```bash
-      alembic upgrade head
+      uv run alembic upgrade head
       ```
 - [ ] Start Local Server with the following command
       ```bash
-      make run-local
+      uv run uvicorn app.main:app --reload   # or: make run-local
       ```
+
+### Managing dependencies with uv
+
+| Task | Command |
+| --- | --- |
+| Install / update `.venv` from the lock file | `uv sync` |
+| Add a package | `uv add <package>` (dev tool: `uv add --dev <package>`) |
+| Remove a package | `uv remove <package>` |
+| Upgrade locked versions | `uv lock --upgrade` |
+| Run anything inside the venv | `uv run <command>` (no activation needed) |
+
+Dependencies are declared in [`pyproject.toml`](./pyproject.toml); commit [`uv.lock`](./uv.lock) so every machine installs the same versions.
 
 ## Architecture
 
@@ -96,31 +107,28 @@ async def list_users(db: DBDep, page: int = 1, per_page: int = 20):
 
 ```
 fastapi-project-structure/
-.
-├── Makefile
 ├── app
-│   ├── __init__.py
-│   ├── api_router.py
-│   ├── database.py
-│   ├── dependencies.py
-│   ├── logger.py
-│   ├── main.py
-│   ├── middlewares.py
-│   ├── models
-│   │   ├── __init__.py
-│   │   └── auth.py
-│   ├── routers
-│   │   ├── __init__.py
-│   │   └── auth.py
-│   ├── schemas
-│   │   ├── __init__.py
-│   │   └── auth.py
-│   ├── services
-│   │   ├── __init__.py
-│   │   └── auth.py
-│   └── settings.py
-├── logs
-└── requirements.txt
+│   ├── main.py            # app factory: middleware, error handlers, startup check
+│   ├── settings.py        # config from .env (pydantic-settings)
+│   ├── database.py        # async SQLAlchemy engine + session factory
+│   ├── dependencies.py    # get_db, get_current_user
+│   ├── api_router.py      # mounts feature routers under /v1 (+ default rate limit)
+│   ├── rate_limit.py      # RateLimit dependency (Redis-backed)
+│   ├── redis_manager.py   # async Redis wrapper
+│   ├── middlewares.py     # logging, body-size limit, security headers, docs gate
+│   ├── logger.py          # JSON file logging
+│   ├── models/            # SQLAlchemy models (_base.py: UUID id + timestamps)
+│   ├── routers/           # HTTP endpoints (auth.py, health.py)
+│   ├── schemas/           # Pydantic request/response models
+│   └── services/          # business logic
+├── alembic/               # database migrations
+├── alembic.ini
+├── pyproject.toml         # dependencies (managed by uv)
+├── uv.lock                # exact pinned versions - commit this
+├── .python-version        # Python version uv uses
+├── .env.example
+├── Makefile
+└── start.sh               # simple server deploy script
 ```
 
 ## Quirks & Gotchas
@@ -150,22 +158,17 @@ Things that are easy to trip over when building on this template:
     cd fastAPI_project_structure
     ```
 
-2. **Create & Activate Virtual Environment to Manage Project Dependency In Isolation**
+2. **Install dependencies** (uv creates `.venv` for you):
     ```bash
-    python3 -m venv venv && source venv/bin/activate #for unix computers
+    uv sync
     ```
 
-3. **Install dependencies:**
+3. **Run the application:**
     ```bash
-    pip install -r requirements.txt
+    uv run uvicorn app.main:app --reload   # or: make run-local
     ```
 
-4. **Run the application:**
-    ```bash
-    make run-local # or uvicorn app.main:app --reload
-    ```
-
-5. **Access the API docs:**
+4. **Access the API docs:**
     - Open [http://localhost:8000/docs](http://localhost:8000/docs) in your browser.
 
 
@@ -173,7 +176,8 @@ Things that are easy to trip over when building on this template:
 
 Copy `.env.example` to `.env` and update the values as needed. Notable keys:
 
-- `DATABASE_URL` (required) — async driver expected, e.g. `postgresql+asyncpg://...`
+- `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` (password required) — assembled into an async `postgresql+asyncpg://...` URL in [`app/settings.py`](./app/settings.py). `POSTGRES_POOL_SIZE` (default `5`) / `POSTGRES_MAX_OVERFLOW` (default `10`) size the connection pool.
+- `ALLOWED_ORIGINS` (default empty) — comma-separated CORS origins, e.g. `"http://localhost:3000,http://localhost:8000"`
 - `DEBUG` (default `False`) — when `True`, exposes the interactive docs to all clients (see Quirks)
 - `REDIS_HOST` / `REDIS_PORT` (default `localhost` / `6379`)
 - `JWT_SECRET` — signing key; **required when `DEBUG=False`** (the app refuses to boot with an empty secret in production). `JWT_ALGORITHM` defaults to `HS256`.

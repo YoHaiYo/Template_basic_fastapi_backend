@@ -1,7 +1,11 @@
-# Type the Following Commands as Short Cuts to the Longer Commands
+# Short cuts for longer commands. Every command runs inside the uv-managed
+# .venv via `uv run` - no manual activation needed.
 
-run-local:
-	fastapi dev app/main.py
+install:
+	uv sync
+
+run:
+	uv run uvicorn app.main:app --reload
 
 # Production: --proxy-headers makes rate limiting and logging see the real
 # client IP. --forwarded-allow-ips must list ONLY your proxy's address(es) -
@@ -9,7 +13,11 @@ run-local:
 # limiting. Default below trusts a co-located (loopback) proxy; change it to
 # your proxy's real IP/CIDR.
 run-prod:
-	uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips="127.0.0.1"
+	uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips="127.0.0.1"
 
-apply-migration:
-	alembic upgrade head
+migration:
+	uv run alembic upgrade head
+
+lint:
+	uv run ruff check app
+	uv run mypy app

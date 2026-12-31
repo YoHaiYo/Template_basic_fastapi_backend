@@ -1,12 +1,27 @@
-from pydantic import model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import Annotated
+
+from pydantic import field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from sqlalchemy.engine import URL
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env")
 
-    DATABASE_URL: str  # required environment variable
     DEBUG: bool = False
+
+    # Database - assembled into DATABASE_URL below (asyncpg driver).
+    POSTGRES_HOST: str = "localhost"
+    POSTGRES_PORT: int = 5432
+    POSTGRES_DB: str = "postgres"
+    POSTGRES_USER: str = "postgres"
+    POSTGRES_PASSWORD: str  # required environment variable
+    POSTGRES_POOL_SIZE: int = 5
+    POSTGRES_MAX_OVERFLOW: int = 10
+
+    # CORS - comma-separated in .env, e.g. "http://localhost:3000,http://localhost:8000".
+    # NoDecode stops pydantic-settings from expecting a JSON list.
+    ALLOWED_ORIGINS: Annotated[list[str], NoDecode] = []
 
     ACCESS_TOKEN_LIFESPAN_MIN: int = 15
     REFRESH_TOKEN_LIFESPAN_DAYS: int = 28
@@ -26,6 +41,27 @@ class Settings(BaseSettings):
     # HS256 security rests entirely on this secret's strength; a short/guessable
     # value lets an attacker forge tokens and bypass every downstream control.
     MIN_JWT_SECRET_LENGTH: int = 32
+
+    @field_validator("ALLOWED_ORIGINS", mode="before")
+    @classmethod
+    def _split_comma_separated(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.strip("\"'")  # tolerate quotes left by the shell
+            return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @property
+    def DATABASE_URL(self) -> str:
+        # URL.create escapes special characters in the password (@, :, / ...),
+        # which a hand-built f-string would not.
+        return URL.create(
+            drivername="postgresql+asyncpg",
+            username=self.POSTGRES_USER,
+            password=self.POSTGRES_PASSWORD,
+            host=self.POSTGRES_HOST,
+            port=self.POSTGRES_PORT,
+            database=self.POSTGRES_DB,
+        ).render_as_string(hide_password=False)
 
     @model_validator(mode="after")
     def _require_strong_jwt_secret_in_production(self) -> "Settings":
