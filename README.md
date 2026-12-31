@@ -176,7 +176,7 @@ Things that are easy to trip over when building on this template:
 
 Copy `.env.example` to `.env` and update the values as needed. Notable keys:
 
-- `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` (password required) — assembled into an async `postgresql+asyncpg://...` URL in [`app/settings.py`](./app/settings.py). `POSTGRES_POOL_SIZE` (default `5`) / `POSTGRES_MAX_OVERFLOW` (default `10`) size the connection pool.
+- `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` (password required) — assembled into an async `postgresql+asyncpg://...` URL in [`app/settings.py`](./app/settings.py). `POSTGRES_POOL_SIZE` (default `5`) / `POSTGRES_MAX_OVERFLOW` (default `10`) size the connection pool. `POSTGRES_SSL_MODE` (default `prefer`) — set `disable` for a local server, `require` or stricter in production.
 - `ALLOWED_ORIGINS` (default empty) — comma-separated CORS origins, e.g. `"http://localhost:3000,http://localhost:8000"`
 - `DEBUG` (default `False`) — when `True`, exposes the interactive docs to all clients (see Quirks)
 - `REDIS_HOST` / `REDIS_PORT` (default `localhost` / `6379`)

@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Auth Playground</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <style>
+    :root {
+      --blue: #3182f6; --blue-press: #1b64da; --blue-soft: #e8f3ff;
+      --red: #f04452; --green: #00c471;
+      --bg: #f2f4f6; --card: #ffffff;
+      --text: #191f28; --sub: #4e5968; --muted: #8b95a1; --line: #e5e8eb; --field: #f9fafb;
+      --radius: 20px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: Pretendard, -apple-system, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased; letter-spacing: -0.01em;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 48px 20px 80px; }
+    .layout { display: grid; grid-template-columns: 440px 1fr; gap: 12px; align-items: start; }
+    .side { position: sticky; top: 24px; }
+    .side .log { max-height: calc(100vh - 140px); }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+      .side { position: static; }
+      .side .log { max-height: 360px; }
+    }
+
+    header { padding: 0 4px 24px; }
+    header h1 { font-size: 26px; font-weight: 700; line-height: 1.4; margin: 0 0 8px; }
+    header p { margin: 0; color: var(--sub); font-size: 15px; }
+
+    .status { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 14px; color: var(--sub); cursor: pointer; width: fit-content; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.ok { background: var(--green); } .dot.err { background: var(--red); }
+
+    .card { background: var(--card); border-radius: var(--radius); padding: 24px; margin-bottom: 12px; }
+    .card h2 { font-size: 18px; font-weight: 700; margin: 0 0 4px; }
+    .card .desc { color: var(--muted); font-size: 14px; margin: 0 0 20px; line-height: 1.5; }
+
+    label { display: block; font-size: 13px; color: var(--sub); margin: 0 0 6px 2px; font-weight: 500; }
+    input {
+      width: 100%; padding: 14px 16px; margin-bottom: 14px; font: inherit; font-size: 16px;
+      border: 1px solid transparent; border-radius: 14px; background: var(--field); color: var(--text);
+      transition: border-color .15s, background .15s; outline: none;
+    }
+    input:focus { border-color: var(--blue); background: #fff; }
+
+    .btn {
+      display: block; width: 100%; padding: 16px; border: 0; border-radius: 16px;
+      font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
+      transition: background .15s, transform .08s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover { background: var(--blue-press); }
+    .btn-soft { background: var(--blue-soft); color: var(--blue); }
+    .btn-soft:hover { background: #d6e9ff; }
+    .btn-ghost { background: var(--bg); color: var(--sub); }
+    .btn-ghost:hover { background: var(--line); }
+    .btn-danger { background: #ffeeee; color: var(--red); }
+    .btn-danger:hover { background: #ffdede; }
+    .row { display: flex; gap: 8px; }
+    .row .btn { flex: 1; }
+    .stack > * + * { margin-top: 8px; }
+
+    .user { display: flex; align-items: center; gap: 14px; padding: 4px 0 20px; }
+    .avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--blue-soft); color: var(--blue); display: grid; place-items: center; font-weight: 700; font-size: 20px; }
+    .user .email { font-weight: 600; font-size: 17px; }
+    .user .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+    .token-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); font-size: 14px; }
+    .token-row:first-of-type { border-top: 0; }
+    .token-row span:first-child { color: var(--sub); }
+    .token-row code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    details.card summary { font-size: 18px; font-weight: 700; cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+    details.card summary::after { content: "›"; color: var(--muted); transform: rotate(90deg); transition: transform .2s; }
+    details.card[open] summary::after { transform: rotate(-90deg); }
+    details.card[open] summary { margin-bottom: 20px; }
+
+    .log { max-height: 360px; overflow: auto; }
+    .log-item { padding: 12px 0; border-top: 1px solid var(--line); }
+    .log-item:first-child { border-top: 0; }
+    .log-head { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600; }
+    .badge { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
+    .badge.ok { background: #e5f8ef; color: var(--green); }
+    .badge.err { background: #ffeeee; color: var(--red); }
+    .log pre { margin: 6px 0 0; font-size: 12px; color: var(--sub); white-space: pre-wrap; word-break: break-all; font-family: ui-monospace, Consolas, monospace; }
+    .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 12px 0; }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 20px);
+      background: rgba(25, 31, 40, .92); color: #fff; padding: 14px 20px; border-radius: 14px;
+      font-size: 15px; font-weight: 500; opacity: 0; pointer-events: none; transition: all .25s;
+      max-width: calc(100% - 40px); text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .hidden { display: none; }
+    .api-base { font-size: 12px; color: var(--muted); margin-top: 24px; text-align: center; }
+    .api-base input { display: inline; width: auto; padding: 6px 10px; font-size: 12px; margin: 0; border-radius: 8px; background: #fff; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1 id="title">Log in and<br>try the auth API</h1>
+    <p>A playground for FastAPI + Redis token auth</p>
+    <div class="status" onclick="health()" title="Click to check again">
+      <span class="dot" id="dot"></span><span id="statusText">Checking server…</span>
+    </div>
+  </header>
+
+  <div class="layout">
+  <main>
+  <!-- Logged out -->
+  <section class="card" id="authCard">
+    <h2>Account</h2>
+    <p class="desc">New here? Sign up first. Already have an account? Log in.</p>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" value="test@example.com">
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" placeholder="At least 8 characters" value="password123">
+    <div class="stack">
+      <button class="btn btn-primary" onclick="login()">Log in</button>
+      <button class="btn btn-ghost" onclick="signup()">Sign up</button>
+      <button class="btn btn-soft hidden" id="replayBtn" onclick="replayLoggedOut()">Try GET /me with the logged-out token</button>
+    </div>
+  </section>
+
+  <!-- Logged in -->
+  <section class="card hidden" id="meCard">
+    <div class="user">
+      <div class="avatar" id="avatar">?</div>
+      <div>
+        <div class="email" id="meEmail">-</div>
+        <div class="meta" id="meMeta">-</div>
+      </div>
+    </div>
+    <div class="stack">
+      <button class="btn btn-soft" onclick="me()">Reload my profile · GET /me</button>
+      <button class="btn btn-soft" onclick="refresh()">Refresh tokens</button>
+      <button class="btn btn-danger" onclick="logout()">Log out</button>
+    </div>
+  </section>
+
+  <section class="card hidden" id="tokenCard">
+    <h2>Current tokens</h2>
+    <p class="desc">Kept in memory only. Reloading the page clears them.</p>
+    <div class="token-row"><span>Access</span><code id="access">-</code></div>
+    <div class="token-row"><span>Refresh</span><code id="refreshTok">-</code></div>
+    <div class="token-row"><span>Previous refresh</span><code id="prevTok">-</code></div>
+  </section>
+
+  <section class="card hidden" id="labCard">
+    <h2>Security lab</h2>
+    <p class="desc">
+      Refresh once, then send the refresh token that was just replaced.
+      The server treats that as theft and ends every session for this account.
+    </p>
+    <div class="stack">
+      <button class="btn btn-ghost" onclick="reuseOldRefresh()">Reuse the previous refresh token</button>
+      <button class="btn btn-ghost" onclick="me()">Try GET /me with the current token</button>
+    </div>
+  </section>
+
+  <section class="card hidden" id="pwCard">
+    <h2>Change password</h2>
+    <p class="desc">Changing it invalidates every existing token.</p>
+    <label for="oldpw">Current password</label>
+    <input id="oldpw" type="password" autocomplete="current-password">
+    <label for="newpw">New password</label>
+    <input id="newpw" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+    <button class="btn btn-primary" onclick="changePassword()">Change password</button>
+  </section>
+
+  </main>
+
+  <aside class="side">
+    <details class="card" open>
+      <summary>Request log</summary>
+      <div class="log" id="log"><div class="empty">No requests yet</div></div>
+    </details>
+  </aside>
+  </div>
+
+  <div class="api-base">API URL <input id="base" value="http://localhost:8000" onchange="health()"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // Tokens live in memory only: reloading the page "forgets" them.
+  let accessToken = null;
+  let refreshToken = null;
+  let previousRefreshToken = null; // kept to demo refresh-token reuse detection
+  let loggedOutToken = null;       // kept to show a logged-out token is rejected
+
+  const $ = (id) => document.getElementById(id);
+  const short = (t) => (t ? t.slice(0, 18) + '…' + t.slice(-6) : '-');
+
+  let toastTimer;
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  function render() {
+    const loggedIn = !!accessToken;
+    $('authCard').classList.toggle('hidden', loggedIn);
+    ['meCard', 'tokenCard', 'labCard', 'pwCard'].forEach((id) => $(id).classList.toggle('hidden', !loggedIn));
+    $('title').innerHTML = loggedIn ? 'You\'re logged in<br>Play with your tokens' : 'Log in and<br>try the auth API';
+    $('access').textContent = short(accessToken);
+    $('refreshTok').textContent = short(refreshToken);
+    $('prevTok').textContent = short(previousRefreshToken);
+    $('replayBtn').classList.toggle('hidden', !loggedOutToken);
+  }
+
+  function addLog(method, path, status, ok, data) {
+    const log = $('log');
+    log.querySelector('.empty')?.remove();
+    const item = document.createElement('div');
+    item.className = 'log-item';
+    const head = document.createElement('div');
+    head.className = 'log-head';
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + (ok ? 'ok' : 'err');
+    badge.textContent = status;
+    head.append(badge, `${method} ${path}`);
+    const pre = document.createElement('pre');
+    pre.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+    item.append(head, pre);
+    log.prepend(item);
+  }
+
+  // Turns FastAPI error bodies (string or validation list) into one readable line.
+  function errorText(data) {
+    const d = data?.detail;
+    if (Array.isArray(d)) return d.map((e) => e.msg).join(', ');
+    if (typeof d === 'string') return d;
+    if (d && typeof d === 'object') return JSON.stringify(d);
+    return 'Request failed';
+  }
+
+  // One helper for every request: logs method, path, status and body.
+  async function call(method, path, { json, form, auth } = {}) {
+    const headers = {};
+    let body;
+    if (json !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json); }
+    if (form) body = new URLSearchParams(form);
+    if (auth) headers['Authorization'] = `Bearer ${accessToken}`;
+
+    try {
+      const res = await fetch($('base').value + path, { method, headers, body });
+      const text = await res.text();
+      let data; try { data = JSON.parse(text); } catch { data = text; }
+      addLog(method, path, res.status, res.ok, data);
+      if (!res.ok) toast(errorText(data));
+      return { ok: res.ok, data };
+    } catch (e) {
+      addLog(method, path, 'ERR', false, `Network or CORS error: ${e.message}\n` +
+        `· Check that the backend is running\n· Check that ALLOWED_ORIGINS in .env includes ${location.origin}`);
+      toast('Can\'t reach the server');
+      return { ok: false };
+    }
+  }
+
+  async function health() {
+    $('statusText').textContent = 'Checking server…';
+    const r = await call('GET', '/health');
+    $('dot').className = 'dot ' + (r.ok ? 'ok' : 'err');
+    $('statusText').textContent = r.ok ? 'Server OK · database and Redis connected' : 'Server unreachable · click to retry';
+  }
+
+  function saveTokens(data) {
+    previousRefreshToken = refreshToken;
+    accessToken = data.access_token;
+    refreshToken = data.refresh_token;
+    render();
+  }
+
+  async function signup() {
+    const r = await call('POST', '/v1/auth/signup', {
+      json: { email: $('email').value, password: $('password').value },
+    });
+    if (r.ok) toast('Signed up. Now log in');
+  }
+
+  // /token is an OAuth2 password form: form-encoded, with the email as "username".
+  async function login() {
+    const r = await call('POST', '/v1/auth/token', {
+      form: { username: $('email').value, password: $('password').value },
+    });
+    if (r.ok) {
+      refreshToken = null;
+      loggedOutToken = null;
+      saveTokens(r.data);
+      toast('Logged in');
+      me();
+    }
+  }
+
+  async function me() {
+    const r = await call('GET', '/v1/auth/me', { auth: true });
+    if (r.ok) {
+      $('meEmail').textContent = r.data.email;
+      $('avatar').textContent = r.data.email[0].toUpperCase();
+      $('meMeta').textContent = 'Joined ' + new Date(r.data.date_created).toLocaleDateString('en-US', { dateStyle: 'medium' });
+    }
+  }
+
+  async function refresh() {
+    const r = await call('POST', '/v1/auth/refresh_token', { json: { refresh_token: refreshToken } });
+    if (r.ok) { saveTokens(r.data); toast('Swapped for a new token pair'); }
+  }
+
+  // Sends the refresh token that was already rotated away. The backend treats
+  // that as theft and invalidates every session for the user.
+  async function reuseOldRefresh() {
+    if (!previousRefreshToken) { toast('Click Refresh tokens once first'); return; }
+    const r = await call('POST', '/v1/auth/refresh_token', { json: { refresh_token: previousRefreshToken } });
+    if (!r.ok) setTimeout(() => toast('Every session was ended. Check with GET /me'), 2500);
+  }
+
+  async function logout() {
+    const r = await call('POST', '/v1/auth/logout', { auth: true, json: { refresh_token: refreshToken } });
+    if (r.ok) toast('Logged out. This token is now rejected');
+    loggedOutToken = accessToken;
+    accessToken = refreshToken = previousRefreshToken = null;
+    render();
+  }
+
+  async function changePassword() {
+    const r = await call('PATCH', '/v1/auth/me', {
+      auth: true,
+      json: { old_password: $('oldpw').value, new_password: $('newpw').value },
+    });
+    if (r.ok) toast('Password changed. All existing tokens are now invalid');
+  }
+
+  // Sends the access token from before logout: Redis has it blacklisted → 401.
+  async function replayLoggedOut() {
+    const current = accessToken;
+    accessToken = loggedOutToken;
+    await call('GET', '/v1/auth/me', { auth: true });
+    accessToken = current;
+  }
+
+  render();
+  health();
+</script>
+</body>
+</html>

@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     POSTGRES_PASSWORD: str  # required environment variable
     POSTGRES_POOL_SIZE: int = 5
     POSTGRES_MAX_OVERFLOW: int = 10
+    # asyncpg sslmode: disable | prefer | require | verify-ca | verify-full.
+    # Use "disable" for a local server; use "require" or stricter in production.
+    POSTGRES_SSL_MODE: str = "prefer"
 
     # CORS - comma-separated in .env, e.g. "http://localhost:3000,http://localhost:8000".
     # NoDecode stops pydantic-settings from expecting a JSON list.
@@ -47,7 +50,8 @@ class Settings(BaseSettings):
     def _split_comma_separated(cls, value: object) -> object:
         if isinstance(value, str):
             value = value.strip("\"'")  # tolerate quotes left by the shell
-            return [item.strip() for item in value.split(",") if item.strip()]
+            # Browsers send origins without a trailing slash, so drop any here.
+            return [o.strip().rstrip("/") for o in value.split(",") if o.strip()]
         return value
 
     @property
@@ -61,6 +65,7 @@ class Settings(BaseSettings):
             host=self.POSTGRES_HOST,
             port=self.POSTGRES_PORT,
             database=self.POSTGRES_DB,
+            query={"ssl": self.POSTGRES_SSL_MODE},
         ).render_as_string(hide_password=False)
 
     @model_validator(mode="after")

@@ -15,6 +15,10 @@ run:
 run-prod:
 	uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips="127.0.0.1"
 
+# Serve the auth playground (web/index.html) on http://localhost:3000
+web:
+	uv run python -m http.server 3000 -d web
+
 migration:
 	uv run alembic upgrade head
 
