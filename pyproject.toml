@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"  # PEP 695 generic syntax (schemas/__init__.py)
 dependencies = [
     "fastapi>=0.136.1",
-    "uvicorn[standard]>=0.37.0",  # ASGI server; uvloop is skipped on Windows
+    "uvicorn[standard]>=0.58.0",  # ASGI server; uvloop is skipped on Windows
     "pydantic-settings>=2.11.0",  # settings from .env
     "email-validator>=2.3.0",  # pydantic EmailStr
     "python-multipart>=0.0.31",  # form parsing for OAuth2PasswordRequestForm
